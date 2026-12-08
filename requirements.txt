@@ -6,3 +6,5 @@ requests
 pytest
 httpx
 tzdata
+streamlit>=1.45
+pandas
