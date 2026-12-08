@@ -5,6 +5,16 @@ on a Kanban board, plus an analytics page for the manager.
 
 ![tests](../../actions/workflows/tests.yml/badge.svg)
 
+## Screenshots
+
+Kitchen board (courier countdown, cook per card, undo):
+
+![Kitchen board](docs/board.png)
+
+Analytics page (popular dishes, cook speed, load by hour; 14 days of generated demo data):
+
+![Analytics](docs/analytics.png)
+
 ## What it does
 
 - **Real time:** orders from Wolt and Bolt appear on the tablet the moment the venue accepts them (WebSocket).
