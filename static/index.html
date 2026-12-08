@@ -1,0 +1,398 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kitchen</title>
+<style>
+  :root {
+    --bg: #0f1216;
+    --panel: #171b21;
+    --card: #20262e;
+    --text: #f2f4f7;
+    --muted: #98a2b3;
+    --line: #2e3640;
+    --wolt: #009de0;
+    --bolt: #1fb77a;
+    --warn: #f5a524;
+    --danger: #f04438;
+    --accent: #4f8cff;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    height: 100vh; display: flex; flex-direction: column;
+  }
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 12px 20px; border-bottom: 1px solid var(--line);
+  }
+  header a.navlink { color: var(--accent); text-decoration: none; font-weight: 600; font-size: 14px; }
+  header h1 { margin: 0; font-size: 20px; letter-spacing: .04em; }
+  .conn { font-size: 13px; padding: 4px 10px; border-radius: 999px; background: var(--line); color: var(--muted); }
+  .conn.on { background: rgba(31,183,122,.18); color: var(--bolt); }
+
+  #board { flex: 1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; padding: 14px; min-height: 0; }
+  .column { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; display: flex; flex-direction: column; min-height: 0; }
+  .column.over { border-color: var(--accent); background: #1a2230; }
+  .column h2 {
+    margin: 0; padding: 14px 16px; font-size: 15px; text-transform: uppercase; letter-spacing: .08em;
+    color: var(--muted); display: flex; justify-content: space-between; align-items: center;
+  }
+  .count { background: var(--line); color: var(--text); border-radius: 999px; padding: 2px 10px; font-size: 13px; }
+  .cards { flex: 1; overflow-y: auto; padding: 0 12px 12px; display: flex; flex-direction: column; gap: 10px; }
+
+  .card { background: var(--card); border: 1px solid var(--line); border-left: 6px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+  .card[draggable="true"] { cursor: grab; }
+  .card.dragging { opacity: .4; }
+  .card.new { border-left-color: var(--accent); }
+  .card.cooking { border-left-color: var(--warn); }
+  .card.done { border-left-color: var(--bolt); opacity: .75; }
+  .card.late1 { border-color: var(--warn); }
+  .card.late2 { border-color: var(--danger); box-shadow: 0 0 0 1px var(--danger); }
+
+  .row { display: flex; align-items: center; gap: 8px; }
+  .row.space { justify-content: space-between; }
+  .badge { font-size: 11px; font-weight: 700; letter-spacing: .06em; padding: 3px 8px; border-radius: 6px; color: #fff; }
+  .badge.wolt { background: var(--wolt); }
+  .badge.bolt { background: var(--bolt); }
+  .number { font-weight: 700; font-size: 15px; }
+  .progress { font-size: 12px; color: var(--muted); }
+  .dish { margin: 8px 0 4px; font-size: 22px; font-weight: 700; line-height: 1.2; }
+  .qty { color: var(--warn); margin-right: 4px; }
+  .comment { background: rgba(245,165,36,.14); color: var(--warn); border-radius: 8px; padding: 6px 8px; margin: 6px 0; font-weight: 600; }
+  .meta { font-size: 13px; color: var(--muted); margin: 2px 0; }
+  .cook { font-size: 14px; margin-top: 6px; }
+  .deadline { margin-top: 8px; font-size: 17px; font-weight: 700; }
+  .deadline .time { font-variant-numeric: tabular-nums; }
+  .deadline.late { color: var(--danger); }
+  .deadline .estimate { font-size: 12px; font-weight: 400; color: var(--muted); }
+  .ontime { color: var(--bolt); font-size: 13px; margin-top: 4px; }
+  .lateinfo { color: var(--danger); font-size: 13px; margin-top: 4px; }
+  .timer { margin-top: 8px; font-size: 14px; color: var(--muted); }
+  .timer .time { font-variant-numeric: tabular-nums; font-weight: 700; color: var(--text); }
+  .actions { display: flex; gap: 8px; margin-top: 10px; }
+  button {
+    font: inherit; cursor: pointer; border: 0; border-radius: 10px; padding: 12px 18px; min-height: 48px;
+    background: var(--accent); color: #fff; font-weight: 700; flex: 1;
+  }
+  button.secondary { background: var(--line); color: var(--text); flex: 0 0 auto; }
+  button:active { transform: scale(.98); }
+  .empty { text-align: center; color: var(--muted); font-size: 14px; padding: 24px 0; }
+
+  .overlay { position: fixed; inset: 0; background: rgba(0,0,0,.65); display: flex; align-items: center; justify-content: center; z-index: 10; }
+  .overlay.hidden { display: none; }
+  .dialog { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 22px; width: min(480px, 92vw); }
+  .dialog h3 { margin: 0 0 4px; font-size: 20px; }
+  .dialog p { margin: 0 0 16px; color: var(--muted); }
+  #picker-cooks { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 12px; }
+  #picker-cooks button { min-height: 64px; font-size: 18px; }
+  #picker-cancel { width: 100%; }
+
+  #toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--danger); color: #fff;
+    padding: 12px 20px; border-radius: 10px; font-weight: 600; opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 20; }
+  #toast.show { opacity: 1; }
+
+  @media (max-width: 800px) { #board { grid-template-columns: 1fr; overflow-y: auto; } .column { min-height: 260px; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>KITCHEN</h1>
+  <a class="navlink" href="/analytics">Analytics &rarr;</a>
+  <span id="conn" class="conn">connecting...</span>
+</header>
+
+<main id="board">
+  <section class="column" data-status="new">
+    <h2>Accepted <span class="count">0</span></h2>
+    <div class="cards"></div>
+  </section>
+  <section class="column" data-status="cooking">
+    <h2>Cooking <span class="count">0</span></h2>
+    <div class="cards"></div>
+  </section>
+  <section class="column" data-status="done">
+    <h2>Done <span class="count">0</span></h2>
+    <div class="cards"></div>
+  </section>
+</main>
+
+<div id="picker" class="overlay hidden">
+  <div class="dialog">
+    <h3>Who is cooking?</h3>
+    <p id="picker-dish"></p>
+    <div id="picker-cooks"></div>
+    <button id="picker-cancel" class="secondary">Cancel</button>
+  </div>
+</div>
+<div id="toast"></div>
+
+<script>
+  "use strict";
+
+  const WARN_BEFORE_MS = 5 * 60 * 1000;    // a card turns yellow when the courier is due in less than this, red when overdue
+
+  let cards = [];
+  let clockOffset = 0;                     // server clock minus tablet clock, so a wrong tablet clock does not spoil the timers
+  const now = () => Date.now() + clockOffset;
+
+  // ---------- small helpers ----------
+  function el(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined) node.textContent = text;   // textContent, never innerHTML: platform text is not trusted
+    return node;
+  }
+
+  function formatDuration(ms) {
+    const total = Math.max(0, Math.floor(ms / 1000));
+    const minutes = Math.floor(total / 60);
+    const seconds = total % 60;
+    return String(minutes).padStart(2, "0") + ":" + String(seconds).padStart(2, "0");
+  }
+
+  let toastTimer = null;
+  function toast(message) {
+    const node = document.getElementById("toast");
+    node.textContent = message;
+    node.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => node.classList.remove("show"), 3000);
+  }
+
+  async function api(path, options) {
+    const response = await fetch(path, options);
+    const serverDate = response.headers.get("Date");
+    if (serverDate) clockOffset = Date.parse(serverDate) - Date.now();
+    if (!response.ok) {
+      let detail = "Error " + response.status;
+      try { detail = (await response.json()).detail || detail; } catch (e) { /* keep the default text */ }
+      throw new Error(detail);
+    }
+    return response.json();
+  }
+
+  // ---------- talking to the server ----------
+  async function refresh() {
+    try {
+      cards = await api("/api/board");
+      render();
+    } catch (error) {
+      toast("Cannot load orders: " + error.message);
+    }
+  }
+
+  async function moveCard(card, status, cookId) {
+    try {
+      await api("/api/items/" + card.id + "/move", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: status, cook_id: cookId === undefined ? null : cookId }),
+      });
+    } catch (error) {
+      toast(error.message);
+    }
+    refresh();
+  }
+
+  // ---------- cook picker ----------
+  async function openPicker(card) {
+    let cooks = [];
+    try {
+      cooks = await api("/api/cooks");
+    } catch (error) {
+      toast("Cannot load cooks: " + error.message);
+      return;
+    }
+    if (cooks.length === 0) {
+      toast("There are no active cooks");
+      return;
+    }
+    document.getElementById("picker-dish").textContent = card.quantity + " × " + card.dish + "  (" + card.order_number + ")";
+    const list = document.getElementById("picker-cooks");
+    list.replaceChildren();
+    cooks.forEach((cook) => {
+      const button = el("button", "", cook.name);
+      button.addEventListener("click", () => {
+        closePicker();
+        moveCard(card, "cooking", cook.id);
+      });
+      list.appendChild(button);
+    });
+    document.getElementById("picker").classList.remove("hidden");
+  }
+
+  function closePicker() {
+    document.getElementById("picker").classList.add("hidden");
+  }
+
+  document.getElementById("picker-cancel").addEventListener("click", closePicker);
+  document.getElementById("picker").addEventListener("click", (event) => {
+    if (event.target.id === "picker") closePicker();
+  });
+
+  // ---------- drawing ----------
+  function buildCard(card) {
+    const node = el("div", "card " + card.status);
+    node.dataset.id = card.id;
+
+    const top = el("div", "row space");
+    const left = el("div", "row");
+    left.appendChild(el("span", "badge " + card.source, card.source.toUpperCase()));
+    left.appendChild(el("span", "number", card.order_number));
+    top.appendChild(left);
+    top.appendChild(el("span", "progress", card.order_items_done + "/" + card.order_items_total + " dishes done"));
+    node.appendChild(top);
+
+    const dish = el("div", "dish");
+    dish.appendChild(el("span", "qty", card.quantity + " ×"));
+    dish.appendChild(document.createTextNode(" " + card.dish));
+    node.appendChild(dish);
+
+    if (card.comment) node.appendChild(el("div", "comment", "Note: " + card.comment));
+    if (card.customer_name) node.appendChild(el("div", "meta", "Customer: " + card.customer_name));
+    if (card.order_note) node.appendChild(el("div", "meta", "Order note: " + card.order_note));
+    if (card.cook) node.appendChild(el("div", "cook", "Cook: " + card.cook));
+
+    if (card.status !== "done") {
+      const deadline = el("div", "deadline");
+      deadline.dataset.pickup = card.pickup_at;
+      deadline.appendChild(el("span", "label"));
+      deadline.appendChild(el("span", "time"));
+      if (card.pickup_estimated) deadline.appendChild(el("span", "estimate", " (estimate)"));
+      node.appendChild(deadline);
+    }
+
+    const timer = el("div", "timer");
+    if (card.status === "new") {
+      timer.dataset.since = card.accepted_at;
+      timer.appendChild(document.createTextNode("Waiting "));
+      timer.appendChild(el("span", "time", "00:00"));
+    } else if (card.status === "cooking") {
+      timer.dataset.since = card.started_at;
+      timer.appendChild(document.createTextNode("Cooking "));
+      timer.appendChild(el("span", "time", "00:00"));
+    } else {
+      const waited = Date.parse(card.started_at) - Date.parse(card.accepted_at);
+      const cooked = Date.parse(card.finished_at) - Date.parse(card.started_at);
+      timer.appendChild(document.createTextNode("Waited "));
+      timer.appendChild(el("span", "time", formatDuration(waited)));
+      timer.appendChild(document.createTextNode("  ·  Cooked in "));
+      timer.appendChild(el("span", "time", formatDuration(cooked)));
+      const early = Date.parse(card.pickup_at) - Date.parse(card.finished_at);
+      timer.appendChild(el("div", early >= 0 ? "ontime" : "lateinfo",
+        early >= 0 ? "Ready " + formatDuration(early) + " before pickup" : "Late by " + formatDuration(-early)));
+    }
+    node.appendChild(timer);
+
+    if (card.status === "new") {
+      const actions = el("div", "actions");
+      const start = el("button", "", "Start cooking");
+      start.addEventListener("click", () => openPicker(card));
+      actions.appendChild(start);
+      node.appendChild(actions);
+    } else if (card.status === "cooking") {
+      const actions = el("div", "actions");
+      const done = el("button", "", "Done");
+      done.addEventListener("click", () => moveCard(card, "done"));
+      const undo = el("button", "secondary", "Undo");
+      undo.addEventListener("click", () => moveCard(card, "new"));
+      actions.appendChild(done);
+      actions.appendChild(undo);
+      node.appendChild(actions);
+    }
+
+    if (card.status !== "done") {
+      node.draggable = true;
+      node.addEventListener("dragstart", (event) => {
+        event.dataTransfer.setData("text/plain", String(card.id));
+        event.dataTransfer.effectAllowed = "move";
+        node.classList.add("dragging");
+      });
+      node.addEventListener("dragend", () => node.classList.remove("dragging"));
+    }
+    return node;
+  }
+
+  function render() {
+    document.querySelectorAll(".column").forEach((column) => {
+      const status = column.dataset.status;
+      let list = cards.filter((card) => card.status === status);
+      if (status === "done") {
+        list.sort((a, b) => Date.parse(b.finished_at) - Date.parse(a.finished_at));
+      } else {
+        list.sort((a, b) => Date.parse(a.pickup_at) - Date.parse(b.pickup_at) || a.id - b.id);
+      }
+      column.querySelector(".count").textContent = list.length;
+      const holder = column.querySelector(".cards");
+      holder.replaceChildren();
+      if (list.length === 0) holder.appendChild(el("div", "empty", "Nothing here"));
+      list.forEach((card) => holder.appendChild(buildCard(card)));
+    });
+    tick();
+  }
+
+  // Update the countdowns and the yellow / red warning once a second.
+  function tick() {
+    const current = now();
+    document.querySelectorAll(".deadline[data-pickup]").forEach((deadline) => {
+      const left = Date.parse(deadline.dataset.pickup) - current;
+      deadline.querySelector(".label").textContent = left >= 0 ? "Courier in " : "Overdue by ";
+      deadline.querySelector(".time").textContent = formatDuration(Math.abs(left));
+      deadline.classList.toggle("late", left < 0);
+      const card = deadline.closest(".card");
+      card.classList.toggle("late2", left < 0);
+      card.classList.toggle("late1", left >= 0 && left <= WARN_BEFORE_MS);
+    });
+    document.querySelectorAll(".timer[data-since]").forEach((timer) => {
+      timer.querySelector(".time").textContent = formatDuration(current - Date.parse(timer.dataset.since));
+    });
+  }
+  setInterval(tick, 1000);
+
+  // ---------- drag and drop between columns (mouse); buttons work on touch screens ----------
+  document.querySelectorAll(".column").forEach((column) => {
+    column.addEventListener("dragover", (event) => { event.preventDefault(); column.classList.add("over"); });
+    column.addEventListener("dragleave", () => column.classList.remove("over"));
+    column.addEventListener("drop", (event) => {
+      event.preventDefault();
+      column.classList.remove("over");
+      const card = cards.find((c) => c.id === Number(event.dataTransfer.getData("text/plain")));
+      if (!card) return;
+      const target = column.dataset.status;
+      if (card.status === target) return;
+      if (card.status === "new" && target === "cooking") openPicker(card);
+      else if (card.status === "cooking" && target === "done") moveCard(card, "done");
+      else if (card.status === "cooking" && target === "new") moveCard(card, "new");
+      else toast("This move is not allowed");
+    });
+  });
+
+  // ---------- real time: the server pings us when anything changes ----------
+  function connect() {
+    const scheme = location.protocol === "https:" ? "wss" : "ws";
+    const socket = new WebSocket(scheme + "://" + location.host + "/ws");
+    const badge = document.getElementById("conn");
+
+    socket.onopen = () => {
+      badge.textContent = "live";
+      badge.classList.add("on");
+      refresh();                                  // catch up on anything missed while offline
+    };
+    socket.onmessage = () => refresh();
+    socket.onclose = () => {
+      badge.textContent = "offline, reconnecting...";
+      badge.classList.remove("on");
+      setTimeout(connect, 2000);
+    };
+    socket.onerror = () => socket.close();
+  }
+
+  refresh();
+  connect();
+  setInterval(refresh, 30000);                    // safety net in case a ping is ever lost
+</script>
+</body>
+</html>

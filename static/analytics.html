@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kitchen analytics</title>
+<style>
+  :root {
+    --bg: #0f1216; --panel: #171b21; --card: #20262e; --text: #f2f4f7; --muted: #98a2b3; --line: #2e3640;
+    --accent: #4f8cff; --warn: #f5a524; --good: #1fb77a; --bad: #f04438;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 12px 20px; border-bottom: 1px solid var(--line); }
+  header h1 { margin: 0; font-size: 20px; letter-spacing: .04em; }
+  nav a { color: var(--accent); text-decoration: none; font-weight: 600; margin-right: 16px; }
+  .range { display: flex; gap: 6px; }
+  .range button { font: inherit; cursor: pointer; border: 1px solid var(--line); background: var(--panel); color: var(--text); border-radius: 8px; padding: 8px 14px; }
+  .range button.active { background: var(--accent); border-color: var(--accent); font-weight: 700; }
+
+  main { padding: 16px 20px 40px; max-width: 1200px; margin: 0 auto; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 16px; }
+  .tile { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+  .tile .label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+  .tile .value { font-size: 28px; font-weight: 700; margin-top: 6px; font-variant-numeric: tabular-nums; }
+  .tile .hint { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 16px; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; }
+  .panel h2 { margin: 0 0 4px; font-size: 16px; }
+  .panel p.sub { margin: 0 0 14px; font-size: 13px; color: var(--muted); }
+
+  .hbar { display: grid; grid-template-columns: 150px 1fr 90px; align-items: center; gap: 10px; margin: 8px 0; font-size: 14px; }
+  .hbar .track { background: var(--card); border-radius: 6px; height: 16px; overflow: hidden; }
+  .hbar .fill { background: var(--accent); height: 100%; border-radius: 6px; }
+  .hbar .num { text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th { text-align: left; font-size: 12px; color: var(--muted); font-weight: 600; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+  td { padding: 10px 8px; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+  td.right, th.right { text-align: right; }
+  .fast { color: var(--good); font-weight: 700; }
+  .slow { color: var(--bad); font-weight: 700; }
+  .even { color: var(--muted); }
+
+  .vbars { display: flex; align-items: flex-end; gap: 6px; height: 170px; padding-top: 8px; }
+  .vbar { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; min-width: 0; }
+  .vbar .bar { width: 100%; background: var(--accent); border-radius: 5px 5px 0 0; min-height: 2px; }
+  .vbar .v { font-size: 11px; color: var(--muted); margin-bottom: 3px; white-space: nowrap; }
+  .vlabels { display: flex; gap: 6px; margin-top: 6px; }
+  .vlabels span { flex: 1; text-align: center; font-size: 11px; color: var(--muted); }
+  .warn .bar { background: var(--warn); }
+
+  .empty { color: var(--muted); padding: 30px 0; text-align: center; }
+  .notes { margin-top: 18px; color: var(--muted); font-size: 13px; line-height: 1.6; }
+  .notes li { margin-bottom: 4px; }
+  @media (max-width: 560px) { .hbar { grid-template-columns: 110px 1fr 60px; } .grid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <nav><a href="/">&larr; Kitchen</a></nav>
+  <h1>ANALYTICS</h1>
+  <div class="range" id="range">
+    <button data-days="1">24 hours</button>
+    <button data-days="7" class="active">7 days</button>
+    <button data-days="30">30 days</button>
+  </div>
+</header>
+
+<main>
+  <div class="tiles" id="tiles"></div>
+  <div class="grid">
+    <section class="panel">
+      <h2>Popular dishes</h2>
+      <p class="sub">Portions ordered (a dish ordered twice counts as 2).</p>
+      <div id="popular"></div>
+    </section>
+    <section class="panel">
+      <h2>Cooks</h2>
+      <p class="sub">Compared on the same dishes, so a cook who gets pizzas is not punished against one who gets fries.</p>
+      <div id="cooks"></div>
+    </section>
+    <section class="panel">
+      <h2>Load by hour</h2>
+      <p class="sub">Dishes accepted in each hour of the day.</p>
+      <div id="load"></div>
+    </section>
+    <section class="panel">
+      <h2>Wait before cooking starts</h2>
+      <p class="sub">Median minutes from acceptance until a cook starts, by hour.</p>
+      <div id="waits"></div>
+    </section>
+  </div>
+  <ul class="notes" id="notes"></ul>
+</main>
+
+<script>
+  "use strict";
+
+  function el(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+
+  const minutes = (seconds) => seconds === null || seconds === undefined ? "–" : (seconds / 60).toFixed(1) + " min";
+
+  function tile(label, value, hint) {
+    const node = el("div", "tile");
+    node.appendChild(el("div", "label", label));
+    node.appendChild(el("div", "value", value));
+    if (hint) node.appendChild(el("div", "hint", hint));
+    return node;
+  }
+
+  function renderTiles(data) {
+    const k = data.kpi;
+    const box = document.getElementById("tiles");
+    box.replaceChildren(
+      tile("Orders", String(k.orders), k.units + " portions"),
+      tile("Dishes cooked", String(k.dishes)),
+      tile("Wait before start", minutes(k.median_wait_seconds), "median"),
+      tile("Cooking time", minutes(k.median_cook_seconds), "median"),
+      tile("Ready before courier", k.on_time_rate === null ? "–" : k.on_time_rate + "%", k.orders_completed + " finished orders"),
+    );
+  }
+
+  function renderPopular(data) {
+    const box = document.getElementById("popular");
+    box.replaceChildren();
+    if (data.popular_dishes.length === 0) { box.appendChild(el("div", "empty", "No orders in this period")); return; }
+    const max = data.popular_dishes[0].quantity;
+    data.popular_dishes.forEach((item) => {
+      const row = el("div", "hbar");
+      row.appendChild(el("span", "", item.dish));
+      const track = el("div", "track");
+      const fill = el("div", "fill");
+      fill.style.width = (100 * item.quantity / max) + "%";
+      track.appendChild(fill);
+      row.appendChild(track);
+      row.appendChild(el("span", "num", item.quantity + " · " + item.share + "%"));
+      box.appendChild(row);
+    });
+  }
+
+  function renderCooks(data) {
+    const box = document.getElementById("cooks");
+    box.replaceChildren();
+    if (data.cooks.length === 0) { box.appendChild(el("div", "empty", "No finished dishes in this period")); return; }
+    const table = el("table");
+    const head = el("tr");
+    ["Cook", "Dishes", "Wait before start", "Cooking time", "Speed"].forEach((title, index) => {
+      head.appendChild(el("th", index > 0 ? "right" : "", title));
+    });
+    table.appendChild(head);
+    data.cooks.forEach((cook) => {
+      const row = el("tr");
+      row.appendChild(el("td", "", cook.cook));
+      row.appendChild(el("td", "right", String(cook.dishes)));
+      row.appendChild(el("td", "right", minutes(cook.median_wait_seconds)));
+      row.appendChild(el("td", "right", minutes(cook.median_cook_seconds)));
+      let text = "not enough data", cls = "even";
+      if (cook.relative_speed !== null) {
+        const change = Math.round((cook.relative_speed - 1) * 100);
+        if (change <= -3) { text = Math.abs(change) + "% faster"; cls = "fast"; }
+        else if (change >= 3) { text = change + "% slower"; cls = "slow"; }
+        else { text = "average"; }
+      }
+      row.appendChild(el("td", "right " + cls, text));
+      table.appendChild(row);
+    });
+    box.appendChild(table);
+  }
+
+  // A simple column chart made of divs. `values` and `labels` have the same length.
+  function columns(box, values, labels, format, extraClass) {
+    box.replaceChildren();
+    const max = Math.max(...values.map((v) => v || 0), 1);
+    const bars = el("div", "vbars");
+    const names = el("div", "vlabels");
+    values.forEach((value, index) => {
+      const column = el("div", "vbar " + (extraClass || ""));
+      column.appendChild(el("div", "v", value ? format(value) : ""));
+      const bar = el("div", "bar");
+      bar.style.height = (value ? 100 * value / max * 0.82 : 0) + "%";
+      column.appendChild(bar);
+      bars.appendChild(column);
+      names.appendChild(el("span", "", labels[index]));
+    });
+    box.appendChild(bars);
+    box.appendChild(names);
+  }
+
+  function activeHours(data) {
+    const used = data.by_hour.filter((h) => h.dishes > 0).map((h) => h.hour);
+    if (used.length === 0) return [];
+    return data.by_hour.filter((h) => h.hour >= Math.min(...used) && h.hour <= Math.max(...used));
+  }
+
+  function renderHours(data) {
+    const hours = activeHours(data);
+    const load = document.getElementById("load");
+    const waits = document.getElementById("waits");
+    if (hours.length === 0) {
+      load.replaceChildren(el("div", "empty", "No orders in this period"));
+      waits.replaceChildren(el("div", "empty", "No orders in this period"));
+      return;
+    }
+    const labels = hours.map((h) => String(h.hour).padStart(2, "0"));
+    columns(load, hours.map((h) => h.dishes), labels, (v) => String(v));
+    columns(waits, hours.map((h) => h.median_wait_seconds === null ? 0 : h.median_wait_seconds / 60), labels,
+            (v) => v.toFixed(1), "warn");
+  }
+
+  function renderNotes(data) {
+    const notes = document.getElementById("notes");
+    notes.replaceChildren();
+    [
+      "Times are medians, not averages: one forgotten card must not spoil the picture.",
+      "Speed compares each dish with the kitchen's median for the same dish and portion count (needs at least 5 samples).",
+      data.excluded + " card(s) were left out because the times look wrong (cooking over 2 hours or waiting over 3).",
+      "The numbers are only as good as the button presses: a cook who taps 'Done' late looks slower than they are.",
+    ].forEach((text) => notes.appendChild(el("li", "", text)));
+  }
+
+  async function load(days) {
+    const box = document.getElementById("tiles");
+    try {
+      const response = await fetch("/api/analytics?days=" + days);
+      if (!response.ok) throw new Error("Error " + response.status);
+      const data = await response.json();
+      renderTiles(data); renderPopular(data); renderCooks(data); renderHours(data); renderNotes(data);
+    } catch (error) {
+      box.replaceChildren(el("div", "empty", "Cannot load analytics: " + error.message));
+    }
+  }
+
+  document.querySelectorAll("#range button").forEach((button) => {
+    button.addEventListener("click", () => {
+      document.querySelectorAll("#range button").forEach((b) => b.classList.remove("active"));
+      button.classList.add("active");
+      load(Number(button.dataset.days));
+    });
+  });
+  load(7);
+</script>
+</body>
+</html>
