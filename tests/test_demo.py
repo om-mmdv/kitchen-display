@@ -1,5 +1,8 @@
 """The demo data helpers and a smoke test of the Streamlit app."""
+from pathlib import Path
+
 from streamlit.testing.v1 import AppTest
+
 
 from src import analytics, demo_seed, service
 from src.models import utcnow
@@ -22,7 +25,8 @@ def test_seed_history_is_repeatable_and_feeds_the_analytics(db):
 
 
 def test_streamlit_app_starts_without_errors():
-    app = AppTest.from_file("streamlit_app.py", default_timeout=120).run()
+    app_file = Path(__file__).resolve().parent.parent / "streamlit_app.py"
+    app = AppTest.from_file(str(app_file), default_timeout=120).run()
     assert not app.exception
     app.sidebar.radio[0].set_value("Analytics").run()
     assert not app.exception
